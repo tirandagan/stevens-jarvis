@@ -33,7 +33,7 @@ job honest. Everything below was learned from twelve real jobs between September
 | Every job this account ran, with waits and placements | `references/job_history.md` |
 | Job-script blocks: provenance, GPU-local binding, gating, fallback, telemetry, SIGTERM | `references/job_script_patterns.md`, `scripts/sbatch_template.sh` |
 | Symptom → cause → fix | `references/troubleshooting.md` |
-| The tool | `scripts/jarvis.sh` (run with no arguments for the command list) |
+| The tool | the `jarvis` command (`scripts/jarvis.sh`, put on the PATH by setup; run it with no arguments for the command list) |
 
 Read the playbook before advising on any pending or slow-to-start job. Read the facts file before
 quoting a limit, a module name or a node spec.
@@ -52,7 +52,10 @@ username lives in `~/.jarvis.conf`, written by setup, so that the repository can
 
 The user needs: a Stevens account with JARVIS access (HPC Access Request Form, with a faculty
 sponsor for students), the Stevens VPN when off campus, and an SSH key on the cluster so that
-later logins need no password or OKTA prompt. The skill's setup does the key part:
+later logins need no password or OKTA prompt. The skill's setup does the key part, and it also
+installs the tool as the shell command `jarvis` (a symlink on the PATH), so from then on every
+command is `jarvis <command>` from any directory. Before that first setup, or when `command -v
+jarvis` finds nothing, call the script by path: `<skill>/scripts/jarvis.sh <command>`.
 
 ```
 jarvis setup                      # asks for the username; writes ~/.jarvis.conf and a "Host jarvis" ssh alias;
@@ -63,7 +66,8 @@ jarvis check                      # VPN/DNS, key login, groups and GPU access, C
 ```
 
 The key installation is the one step that needs the user's password and OKTA, so it must run in
-the user's own terminal. Inside Claude Code, have them type `! .claude/skills/jarvis/scripts/jarvis.sh setup`
+the user's own terminal. Inside Claude Code, have them type `! jarvis setup` (before the command exists:
+`! .claude/skills/jarvis/scripts/jarvis.sh setup`)
 (the `!` prefix runs it in the session with a TTY). If you run setup yourself it stops before the
 copy and prints the exact `ssh-copy-id` command for them.
 

@@ -44,25 +44,31 @@ You are installing a Claude Code skill. Do these steps in order and report each 
 4. **Ask the user for their Stevens username** (the short AD name, such as `jdoe`). Never guess it
    from the laptop's login name.
 5. **Run the non-interactive part of setup:**
-   `<location>/scripts/jarvis.sh setup --user <name> --no-copy`. It writes `~/.jarvis.conf`
-   and a `Host jarvis` entry in `~/.ssh/config`, probes the cluster, and either reports that key
+   `<location>/scripts/jarvis.sh setup --user <name> --no-copy`. It installs the `jarvis`
+   command on the PATH (a symlink in `~/.local/bin`, or in `~/bin`, `/opt/homebrew/bin` or
+   `/usr/local/bin` when one of those is already on the PATH), writes `~/.jarvis.conf` and a
+   `Host jarvis` entry in `~/.ssh/config`, probes the cluster, and either reports that key
    login already works or generates `~/.ssh/id_ed25519_jarvis` and prints an `ssh-copy-id` line.
    If it reports that `jarvis.stevens.edu` cannot be resolved, the user is off campus without the
    Stevens VPN: ask them to connect and run the step again.
 6. **Have the user install the key themselves** if setup printed the `ssh-copy-id` line: it needs
    their Stevens password and an OKTA approval, which only they can give. In Claude Code they type
    the command prefixed with `!` so it runs in their terminal. Wait for them.
-7. **Verify:** `<location>/scripts/jarvis.sh check`. It must report `login: OK`, their groups
+7. **Verify:** `jarvis check` (the command setup just installed; if this shell cannot find it
+   yet, `<location>/scripts/jarvis.sh check`). It must report `login: OK`, their groups
    (which GPU partitions they may use), the CUDA modules and their fairshare. Show them the output.
 8. **Offer a project `.jarvis.conf`** (see "Configure a project" below) if this is a project
    install: ask for the remote directory and what to push and pull, write the file, run
    `jarvis conf` to show the effective values.
-9. Tell the user the skill is ready, that `jarvis update` keeps it current, and show them three
+9. Tell the user the skill is ready, that every command is `jarvis <command>` from any
+   directory, that `jarvis update` keeps it current, and show them three
    of the example prompts below.
 
 ## Install by hand
 
-One clone installs it.
+One clone installs it. After the first `setup` the tool is also a shell command, `jarvis`, so
+every command in this README can be typed from any directory; only that first run needs the
+script's path. (`jarvis link` installs the command on its own, `jarvis unlink` removes it.)
 
 **For one project** (recommended: the project can carry its own `.jarvis.conf`):
 
@@ -88,16 +94,16 @@ In a terminal (this step asks for your Stevens password and an OKTA approval onc
 real terminal; inside Claude Code prefix the command with `!`):
 
 ```bash
-.claude/skills/jarvis/scripts/jarvis.sh setup
+.claude/skills/jarvis/scripts/jarvis.sh setup      # the one time you need the path
 ```
 
-It asks for your username (the short Stevens AD name), writes `~/.jarvis.conf` and a `Host jarvis`
+It installs the `jarvis` command on your PATH, asks for your username (the short Stevens AD name), writes `~/.jarvis.conf` and a `Host jarvis`
 entry in `~/.ssh/config`, generates `~/.ssh/id_ed25519_jarvis` if you have no key, installs the
 public key on the cluster with `ssh-copy-id`, and verifies that `ssh jarvis` now works with no
-password. Then:
+password. Then, from any directory (open a new terminal if the shell does not find the command yet):
 
 ```bash
-.claude/skills/jarvis/scripts/jarvis.sh check
+jarvis check
 ```
 
 reports VPN/DNS, key login, your groups (which decide which GPU partitions you may use), the CUDA
@@ -108,8 +114,8 @@ modules, your fairshare and your queue.
 The install is a git clone, so improvements to this repository reach every install:
 
 ```bash
-.claude/skills/jarvis/scripts/jarvis.sh update --check   # fetch and report: "up to date" or the new commits
-.claude/skills/jarvis/scripts/jarvis.sh update           # fast-forward to the latest version
+jarvis update --check   # fetch and report: "up to date" or the new commits
+jarvis update           # fast-forward to the latest version
 ```
 
 Claude runs the check once per session when the cluster is reachable and offers the update when
@@ -190,8 +196,8 @@ H100 partitions, `module load cuda`, or moving files to or from the cluster. It 
 
 ```
 SKILL.md                         what Claude reads first: the procedure and the rules
-scripts/jarvis.sh                setup, check, conf, status, queue, why, estimate, shop, node, history,
-                                 push, build, pull, all, ssh, banner
+scripts/jarvis.sh                the `jarvis` command: setup, check, conf, status, queue, why, estimate,
+                                 shop, node, history, push, build, pull, all, ssh, update, link, unlink
 scripts/sbatch_template.sh       an annotated job script with the blocks that proved necessary
 references/cluster_facts.md      partitions, limits, nodes, GPUs, scheduler weights, modules, storage, support
 references/slurm_commands.md     the commands before, during and after a job; reason codes; scontrol update
@@ -204,6 +210,8 @@ evals/evals.json                 test prompts for the skill-creator workflow
 
 ## The tool, in one screen
 
+Every command is `jarvis <command>`, from any directory, once `setup` (or `link`) has run.
+
 ```
 jarvis setup [--user U] [--no-copy]   username, ~/.jarvis.conf, ssh alias, key, ssh-copy-id, verify
 jarvis check                           VPN/DNS, login, groups, CUDA modules, fairshare, your queue
@@ -215,6 +223,7 @@ jarvis status | history [days] | node NAME
 jarvis push | build | pull | all       rsync up, remote make, rsync down
 jarvis ssh [command]                   a shell or one command on the login node
 jarvis update [--check]                pull the latest version of the skill, or report whether one exists
+jarvis link [--dir DIR] | unlink       put the jarvis command on the PATH (setup does this), or remove it
 ```
 
 Nothing in it submits, cancels or edits a job. Where that is the right move, it prints the command.

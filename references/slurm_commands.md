@@ -1,7 +1,7 @@
 # SLURM on JARVIS: the commands and how to read them
 
 SLURM 23.02.5. Run these on the login node, or wrap any one from the laptop as
-`ssh <user>@jarvis.stevens.edu '<command>'`. `jarvis.sh` wraps the common ones (`status`, `queue`,
+`ssh <user>@jarvis.stevens.edu '<command>'`. `jarvis` wraps the common ones (`status`, `queue`,
 `why`, `estimate`, `shop`, `history`, `node`).
 
 ## Contents
@@ -13,7 +13,7 @@ SLURM 23.02.5. Run these on the login node, or wrap any one from the laptop as
 5. After it ends
 6. Changing a pending job without resubmitting
 7. Options worth knowing for deadline-driven work
-8. Output formats used by `jarvis.sh`
+8. Output formats used by `jarvis`
 
 ## 1. Before submitting
 
@@ -137,7 +137,7 @@ which is how a job can be queued before its inputs are final.
 | `--exclusive` | whole node, nobody else | only when a shared node would corrupt the measurement; it waits far longer |
 | `--nodelist=g013` / `--exclude=g011` | pin to or avoid nodes | a draining node, or a node another of your jobs ran on |
 
-## 8. Output formats used by `jarvis.sh`
+## 8. Output formats used by `jarvis`
 
 `sbatch --test-only` on 23.02 prints to stderr:
 

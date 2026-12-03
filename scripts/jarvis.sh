@@ -48,7 +48,7 @@ VERSION=1.1.0
 # the real location of this script, even when run through the `jarvis` symlink on the PATH
 SELF=${BASH_SOURCE[0]}
 while [ -L "$SELF" ]; do _t=$(readlink "$SELF"); case "$_t" in /*) SELF=$_t ;; *) SELF=$(dirname "$SELF")/$_t ;; esac; done
-HERE=$(cd "$(dirname "$SELF")" && pwd)
+HERE=$(cd "$(dirname "$SELF")" && pwd -P)   # physical path: a symlinked install still updates and links correctly
 # how to tell the user to call us back: `jarvis` once linked, the script path before that
 ME=$(basename "$0"); [ "$ME" = jarvis ] || ME=$0
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
@@ -586,7 +586,7 @@ do_unlink() {
 }
 
 # ---------------------------------------------------------------- update
-SKILL_DIR=$(cd "$HERE/.." && pwd)
+SKILL_DIR=$(cd "$HERE/.." && pwd -P)
 do_update() {
     banner
     local check=0; [ "${1:-}" = "--check" ] && check=1
