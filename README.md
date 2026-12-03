@@ -7,6 +7,8 @@ cluster is laid out, how to write and dry-run job scripts, and, above all, how t
 (other partitions, smaller or shorter requests, a no-GPU fallback, changing the pending job in
 place) and tells you what each one costs.
 
+https://github.com/user-attachments/assets/198c9c43-9e68-4ffa-a6c3-21fcbde62de6
+
 ```
  ╦╔═╗╦═╗╦  ╦╦╔═╗
  ║╠═╣╠╦╝╚╗╔╝║╚═╗   Jarvis Skill
