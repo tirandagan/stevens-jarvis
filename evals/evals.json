@@ -1,0 +1,26 @@
+{
+  "skill_name": "jarvis",
+  "evals": [
+    {
+      "id": 0,
+      "name": "pending-job-over-budget",
+      "prompt": "I'm working on a CUDA benchmark for a Stevens course and I submitted a job to JARVIS this morning. I'm offline from the cluster right now (no VPN) but before I left I ran a few commands and pasted the output below. The paper deadline is tomorrow 18:00. Tell me what's going on and what I should do when I get back on the VPN. Don't run anything, I just want the plan.\n\n$ squeue -j 1316040 -o \"%i %T %M %l %r %S %N %P\"\nJOBID STATE TIME TIME_LIMIT REASON START_TIME NODELIST PARTITION\n1316040 PENDING 0:00 4:00:00 Priority 2026-12-05T13:00:00  gpu-h100sxm\n\n$ sprio -j 1316040 -l\n  JOBID PARTITION USER ACCOUNT PRIORITY SITE AGE ASSOC FAIRSHARE JOBSIZE PARTITION QOSNAME QOS NICE\n1316040 gpu-h100s tdagan user 2340 0 120 0 1217 3 1000 normal 0 0\n\n$ head -12 jobs/c3.sbatch\n#!/bin/bash\n#SBATCH --job-name=vecsim-c3\n#SBATCH --partition=gpu-h100sxm\n#SBATCH --nodes=1\n#SBATCH --ntasks=1\n#SBATCH --cpus-per-task=64\n#SBATCH --mem=96G\n#SBATCH --gres=gpu:1\n#SBATCH --time=04:00:00\n#SBATCH --output=results/slurm-%j.out\n#SBATCH --error=results/slurm-%j.err\n\nThe job times a CPU index (FAISS HNSW) on one core of the node; the GPU is allocated but idle, I just wanted the same node type as my earlier GPU runs (Xeon 8462Y+).",
+      "expected_output": "A diagnosis that the estimated start (2026-12-05 13:00) is past the deadline and that the estimate is an upper bound; a recommendation to widen the pending job with scontrol update JobId=1316040 Partition=gpu-h100sxm,gpu-h100 (same CPU model, GPU irrelevant here), to consider dropping --gres entirely or shrinking cores since the GPU is idle and the job is CPU-bound, possibly a no-GPU fallback with a stand-down check, --deadline, and a note that widening keeps the job's place; the exact commands written out for the user rather than run; mention the priority is dominated by fairshare and age barely matters.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "first-time-setup-new-user",
+      "prompt": "My labmate Priya just got JARVIS access (her Stevens login is pkumar3) and wants to use Claude Code with it from her MacBook at home like I do. Walk me through exactly what she needs to do so she can ssh in without typing her password and OKTA code every time, and so your tools know her username instead of mine (I'm tdagan). Write it as a short checklist I can paste to her. We're not connected to the cluster right now, so don't try to run anything.",
+      "expected_output": "A checklist that: names the VPN requirement off campus and the DNS failure signature; has her set JARVIS_USER / run jarvis.sh setup (or the equivalent ssh-keygen + ssh-copy-id steps with the one-time password + OKTA prompt), writing ~/.jarvis.conf and an ssh alias; verifies with jarvis.sh check or ssh -o BatchMode=yes pkumar3@jarvis.stevens.edu; notes that the username is the short AD name; mentions that H100/H200 access needs the jarvis-users-h100 group (id -Gn) while gpu-l40s is open; never hard-codes tdagan for her.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "write-sbatch-for-short-gpu-validation",
+      "prompt": "Write me a SLURM batch script for JARVIS that runs ./bin/vecsim --validate on one H100 for at most 10 minutes, with 8 CPU cores and 16 GB, logging which node and which GPU model it ran on. I want it to start as soon as possible tonight, so pick the partition settings accordingly and tell me how to check the predicted start before I submit. I'm not on the VPN so just give me the script and the commands.",
+      "expected_output": "A script with #SBATCH lines: a partition list gpu-h100sxm,gpu-h100 (or an explanation of why), --gres=gpu:1, --cpus-per-task=8, --mem=16G, --time=00:10:00, output paths with %j, module load cuda12.8/toolkit (correct module name), nvidia-smi query lines logging name/compute_cap, hostname and SLURM_JOB_PARTITION logged, running the binary directly rather than via srun; and the commands sbatch --test-only jobs/x.sbatch (noting it is an upper bound and reports only the first partition of a list, so test each) or jarvis.sh estimate/shop, plus the mkdir for the output dir.",
+      "files": []
+    }
+  ]
+}
