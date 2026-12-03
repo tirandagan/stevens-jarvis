@@ -50,7 +50,7 @@ banner() {
     cat <<'B'
  ╦╔═╗╦═╗╦  ╦╦╔═╗
  ║╠═╣╠╦╝╚╗╔╝║╚═╗   Jarvis Skill
-╚╝╩ ╩╩╚═ ╚╝ ╩╚═╝   by Tiran Dagan
+╚╝╩ ╩╩╚═ ╚╝ ╩╚═╝   by Tiran Dagan (tdagan@stevens.edu)
 B
 }
 

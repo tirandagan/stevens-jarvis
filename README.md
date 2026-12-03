@@ -10,7 +10,7 @@ place) and tells you what each one costs.
 ```
  ╦╔═╗╦═╗╦  ╦╦╔═╗
  ║╠═╣╠╦╝╚╗╔╝║╚═╗   Jarvis Skill
-╚╝╩ ╩╩╚═ ╚╝ ╩╚═╝   by Tiran Dagan
+╚╝╩ ╩╩╚═ ╚╝ ╩╚═╝   by Tiran Dagan (tdagan@stevens.edu)
 ```
 
 Everything in it was learned on the real cluster: twelve jobs between September and October 2026
