@@ -148,9 +148,9 @@ beside each:
 6. cancel and redesign, only if none of the above fits.
 
 Present the table, name the recommendation and its cost in one sentence, and let the user choose.
-Then give the exact command: `sbatch ...` for a new submission, or `scontrol update JobId=...` for
-a pending one. The assistant runs neither unless the user says to; the shopping is free, the
-submission is theirs.
+Then act on their choice: `jarvis submit SCRIPT <options>` for a new submission, or
+`jarvis modify <id> KEY=VALUE...` for a pending one, and report the command and the job id. The
+shopping is free and happens on its own; the submission happens on the user's word.
 
 ## 7. Worked cases from this account
 
