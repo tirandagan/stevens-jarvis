@@ -82,17 +82,19 @@ partition the user cannot use and leaves it pending forever with "not in group p
 ## The working loop
 
 Edit on the laptop → `jarvis push` → `jarvis build` (compiles on the login node, where
-`nvcc` exists only after `module load cuda12.8/toolkit`) → the user submits → `jarvis pull`
+`nvcc` exists only after `module load cuda12.8/toolkit`) → `jarvis submit` → `jarvis pull`
 brings new files back without overwriting local ones. Never run anything heavy on the login node:
 it is shared by about fifty people, it has no GPU and no `nvidia-smi`, and the FAQ forbids it.
 Compute nodes are reached only through `sbatch` or `srun`.
 
-**Who submits.** A job whose numbers will be quoted belongs to the user: queue position, machine
-state and cluster etiquette are theirs to own, and a run launched by an assistant produces
-numbers nobody else can honestly compare. Write the script, dry-run it, hand over the exact
-`sbatch` line. Submit yourself only when the user explicitly says so for that job, and say in your
-reply that you did. The same holds for `scancel` and `scontrol update`: propose, show the command,
-act on their word. Everything the tool does on its own is read-only (`squeue`, `sinfo`, `sacct`,
+**Who submits.** The job belongs to the user: queue position, machine state and cluster etiquette
+are theirs to own. Write the script, dry-run it, and when they say to run it, run it:
+`jarvis submit SCRIPT [options]` (a dry run, the `--output` directory, then `sbatch`; it prints the
+job id). Likewise `jarvis cancel JOBID` and `jarvis modify JOBID KEY=VALUE...` for `scancel` and
+`scontrol update`. Three rules: act on the user's word for that job, not on your own initiative;
+say in your reply exactly what you ran and the job id; never submit two jobs whose numbers would
+compete without writing down which one counts. "Submit it", "run it", "go ahead" and "cancel it"
+are the user's word. Everything else the tool does is read-only (`squeue`, `sinfo`, `sacct`,
 `sprio`, `sshare`, `scontrol show`, `sbatch --test-only`), plus file sync.
 
 ## Getting a job to start in time
@@ -108,8 +110,8 @@ jarvis shop jobs/myjob.sbatch                  # if over budget: ~12 dry runs, o
 jarvis queue                                   # free GPUs per node, when running jobs end, who is ahead
 ```
 
-Within budget: hand over the `sbatch` line. Over budget: show the shop table and recommend, in
-this order of least damage to the measurement, with the cost named beside each:
+Within budget: `jarvis submit` it. Over budget: show the shop table and recommend, in this order
+of least damage to the measurement, with the cost named beside each:
 
 1. a **partition list** (`--partition=gpu-h100sxm,gpu-h100`, plus `gpu-h200` if the group allows
    it): the H100 partitions share a CPU model and differ in GPU (SXM 80 GB vs NVL 94 GB, both
@@ -122,9 +124,10 @@ this order of least damage to the measurement, with the cost named beside each:
 5. a **no-GPU fallback** for CPU phases (`compute-short`, priority 500, or the same GPU node type
    without `--gres`): starts in seconds, on a shared node, labelled as such.
 
-Then let the user choose. If the original is over budget but acceptable "whenever it starts",
-submit it anyway: a queued job costs nothing and the estimate is an upper bound that was off by a
-day in both directions. Add `--deadline=<time>` when numbers arriving after an hour are worthless.
+Then let the user choose and `jarvis submit SCRIPT <chosen options>`. If the original is over
+budget but acceptable "whenever it starts", submit it anyway: a queued job costs nothing and the
+estimate is an upper bound that was off by a day in both directions. Add `--deadline=<time>` when
+numbers arriving after an hour are worthless.
 
 **After submitting:**
 
@@ -134,10 +137,11 @@ jarvis why <jobid>                             # reason, estimate, priority fact
 
 Check at 30 minutes, then every few hours; do not poll in a loop. Act when the estimate is over
 budget **and** has not improved since the last reading, in this order: widen the pending job
-(`scontrol update JobId=<id> Partition=gpu-h100sxm,gpu-h100`, which keeps its place in line),
-shrink it (`TimeLimit`, `NumCPUs`, `MinMemoryNode`: decreases only), queue a smaller fallback
-beside it with a stand-down check, and only last cancel and redesign. Before either of two jobs
-runs, write down which one's numbers count.
+(`jarvis modify <id> Partition=gpu-h100sxm,gpu-h100`, which keeps its place in line), shrink it
+(`jarvis modify <id> TimeLimit=... NumCPUs=... MinMemoryNode=...`: decreases only), queue a
+smaller fallback beside it with a stand-down check (`jarvis submit`), and only last
+`jarvis cancel <id>` and redesign. Before either of two jobs runs, write down which one's numbers
+count.
 
 Three facts that make or break this advice, all verified:
 
@@ -169,7 +173,8 @@ necessary. The traps specific to this cluster:
 - Log the host, partition, GPU name, cores, commit and tenants: the same script lands on SXM or
   NVL nodes, and the `.out` file is the only record of which.
 - At the time limit the job gets SIGTERM, then SIGKILL 30 s later. Write results incrementally.
-- `--output` directories are not created by SLURM; `mkdir -p` them before submitting.
+- `--output` directories are not created by SLURM; `jarvis submit` creates the ones named in the
+  script's directives, but `mkdir -p` any others before submitting.
 
 ## After the job
 

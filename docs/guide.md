@@ -131,11 +131,12 @@ Once installed, Claude loads the skill whenever you talk about JARVIS, SLURM, a 
 H100 partitions, `module load cuda`, or moving files to or from the cluster. It will:
 
 - run read-only queries for you (`squeue`, `sinfo`, `sacct`, `sprio`, `sbatch --test-only`) and
-  file sync, but **never submit, cancel or modify a job** unless you tell it to for that job;
+  file sync on its own, and **submit, modify or cancel a job when you tell it to** for that job,
+  echoing the exact SLURM command and the job id in its reply;
 - dry-run your script before you submit and, if the predicted start is beyond your budget, show
   a table of alternatives sorted by predicted start with the cost of each;
-- watch a pending job on request and recommend `scontrol update` changes that keep its place in
-  line;
+- watch a pending job on request and widen or shrink it in place (`jarvis modify`) so it keeps
+  its place in line;
 - write job scripts from a template that logs provenance, binds to the GPU's NUMA node (SLURM here
   does not), gates on readiness, stands down behind a primary job, and flushes on SIGTERM.
 
@@ -165,7 +166,8 @@ H100 partitions, `module load cuda`, or moving files to or from the cluster. It 
 
 **Data collection**
 
-- "Push the tree, build on the login node, and tell me the exact sbatch line."
+- "Push the tree, build on the login node, and submit jobs/x.sbatch."
+- "Cancel job 1316040 and resubmit it with a 2-hour limit on both H100 partitions."
 - "The job finished; pull the results and tell me which node and GPU it ran on."
 - "Show me the queue wait of every job I've run this semester."
 - "How much memory did job 1216260 actually use? Size the next request accordingly."
@@ -182,7 +184,8 @@ H100 partitions, `module load cuda`, or moving files to or from the cluster. It 
 ```
 SKILL.md                         what Claude reads first: the procedure and the rules
 scripts/jarvis.sh                the `jarvis` command: setup, check, conf, status, queue, why, estimate,
-                                 shop, node, history, push, build, pull, all, ssh, update, link, unlink
+                                 shop, submit, modify, cancel, node, history, push, build, pull, all, ssh,
+                                 update, link, unlink
 scripts/sbatch_template.sh       an annotated job script with the blocks that proved necessary
 references/cluster_facts.md      partitions, limits, nodes, GPUs, scheduler weights, modules, storage, support
 references/slurm_commands.md     the commands before, during and after a job; reason codes; scontrol update
@@ -204,7 +207,10 @@ jarvis check                           VPN/DNS, login, groups, CUDA modules, fai
 jarvis queue [partitions]              free GPUs per node, when running jobs end, who is ahead
 jarvis estimate SCRIPT [sbatch opts]   one dry run, wait against the budget
 jarvis shop SCRIPT [--budget H]        the alternatives table (about a dozen dry runs)
+jarvis submit SCRIPT [sbatch opts]     dry run, create the --output dir, sbatch; prints the job id
 jarvis why JOBID                       reason, estimate, priority factors, rank, verdict, next step
+jarvis modify JOBID KEY=VALUE...       scontrol update on a pending job; keeps its place in line
+jarvis cancel JOBID...                 scancel
 jarvis status | history [days] | node NAME
 jarvis push | build | pull | all       rsync up, remote make, rsync down
 jarvis ssh [command]                   a shell or one command on the login node
@@ -212,7 +218,8 @@ jarvis update [--check]                pull the latest version of the skill, or 
 jarvis link [--dir DIR] | unlink       put the jarvis command on the PATH (setup does this), or remove it
 ```
 
-Nothing in it submits, cancels or edits a job. Where that is the right move, it prints the command.
+`submit`, `modify` and `cancel` are the only commands that change the queue; each echoes the SLURM
+command it ran. Everything else is read-only.
 
 ## Keeping it true
 

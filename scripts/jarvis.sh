@@ -15,6 +15,10 @@
 #   estimate SCRIPT [sbatch options]   one `sbatch --test-only` (submits nothing), wait vs budget
 #   shop SCRIPT [--budget H]           the alternatives matrix: partitions, time, cores, memory,
 #                                      GPUs, no-GPU; each dry-run, sorted by predicted start
+#   submit SCRIPT [sbatch options]     dry-run, create the --output directory, sbatch; prints the job id
+#   cancel JOBID...                    scancel
+#   modify JOBID KEY=VALUE...          scontrol update on a pending job (Partition=, TimeLimit=, NumCPUs=,
+#                                      MinMemoryNode=, Deadline=...); keeps its place in line
 #   node NAME             one node: state, cores, memory, GPUs in use, who is on it, end times
 #   history [DAYS]        your jobs with queue wait, elapsed, node and request (default 60 days)
 #   push | build | pull | all          generic rsync up, remote make, rsync down (configurable)
@@ -25,9 +29,9 @@
 #   unlink                remove that symlink
 #   banner                the banner
 #
-# Never submits, cancels or modifies a job. Where one of those is the right move it prints the
-# exact command for the user. All cluster queries are read-only; `setup` writes local files and
-# one authorized_keys line on the cluster; `push`/`pull` move files.
+# `submit`, `cancel` and `modify` are the only commands that change the queue, and they echo the
+# exact SLURM command they ran. Everything else is read-only; `setup` writes local files and one
+# authorized_keys line on the cluster; `push`/`pull` move files.
 #
 # Configuration (environment > <repo>/.jarvis.conf > ~/.jarvis.conf > defaults):
 #   JARVIS_USER        your short Stevens username (no default: `setup` asks, or ssh config's User)
@@ -44,7 +48,7 @@
 
 set -euo pipefail
 
-VERSION=1.1.0
+VERSION=1.2.0
 # the real location of this script, even when run through the `jarvis` symlink on the PATH
 SELF=${BASH_SOURCE[0]}
 while [ -L "$SELF" ]; do _t=$(readlink "$SELF"); case "$_t" in /*) SELF=$_t ;; *) SELF=$(dirname "$SELF")/$_t ;; esac; done
@@ -65,7 +69,7 @@ B
 }
 
 die() { echo "jarvis: $*" >&2; exit 1; }
-usage() { sed -n '2,43p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,47p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # ---------------------------------------------------------------- configuration
 load_conf() {
@@ -498,9 +502,58 @@ how to read it: tiers are ordered by how little they change the measurement:
   partition list (label the GPU) < shorter/flexible time, less memory (change nothing measured)
   < fewer GPUs (defers work) < fewer cores (GPU-local placement no longer guaranteed; bind and label)
   < no GPU (CPU phases on a shared node). A --partition list's real start is the earliest of its
-  members' rows. To act: give the user the sbatch line with the chosen options, or for a job
-  already pending:  scontrol update JobId=<id> Partition=...  TimeLimit=...  NumCPUs=...
+  members' rows. To act:  jarvis submit SCRIPT <chosen options>   or, for a job already pending,
+  jarvis modify <id> Partition=...  TimeLimit=...  NumCPUs=...
 EOF
+}
+
+# ---------------------------------------------------------------- act on the queue
+do_submit() {
+    banner
+    local script=${1:?job script path (relative to $JARVIS_DIR on the cluster)}; shift
+    local opts="$*" rs out local_f outdir
+    rs=$(remote_script_path "$script")
+    local_f="$REPO_ROOT/$script"; [ -f "$script" ] && local_f=$script
+    # SLURM does not create --output/--error directories; a missing one kills the job at start
+    outdir=""
+    if [ -f "$local_f" ]; then
+        local o e
+        o=$(parse_directive "$local_f" output); e=$(parse_directive "$local_f" error)
+        for f in "$o" "$e"; do [ -n "$f" ] && case "$f" in */*) outdir="$outdir $(dirname "$f")" ;; esac; done
+    fi
+    echo "submit: sbatch $opts $rs"
+    # ssh joins its arguments into one command line, so multi-word fields travel base64-encoded
+    out=$(rbash "$rs" "$(printf '%s' "$opts" | base64 | tr -d '\n')" "$(printf '%s' "$outdir" | base64 | tr -d '\n')" <<'EOF'
+script=${1/#\~/$HOME}; opts=$(printf '%s' "$2" | base64 -d); dirs=$(printf '%s' "$3" | base64 -d)
+[ -f "$script" ] || { echo "ERR script not found on the cluster: $script (push it first)"; exit 1; }
+cd "$(dirname "$script")"
+for d in $dirs; do mkdir -p "$d"; done
+sbatch --test-only $opts "$script" 2>&1 | sed 's/^/  dry run: /'
+sbatch $opts "$script" 2>&1
+EOF
+) || { echo "$out"; echo "submit: FAILED"; exit 1; }
+    echo "$out"
+    local id; id=$(sed -n 's/^Submitted batch job \([0-9]*\).*/\1/p' <<< "$out")
+    [ -n "$id" ] || { echo "submit: FAILED (no job id in the output above)"; exit 1; }
+    echo "submit: job $id is in the queue.  jarvis why $id  explains it;  jarvis cancel $id  withdraws it."
+}
+do_cancel() {
+    banner
+    [ $# -gt 0 ] || die "cancel: give one or more job ids"
+    local id; for id in "$@"; do [[ "$id" =~ ^[0-9]+(_[0-9]+)?$ ]] || die "cancel: '$id' is not a job id"; done
+    echo "cancel: scancel $*"
+    rssh "squeue -h -j $(IFS=,; echo "$*") -o '  %i %T %j %P %r' 2>/dev/null; scancel $* && echo 'cancel: done'" \
+        || { echo "cancel: FAILED"; exit 1; }
+}
+do_modify() {
+    banner
+    local id=${1:?job id}; shift
+    [[ "$id" =~ ^[0-9]+(_[0-9]+)?$ ]] || die "modify: '$id' is not a job id"
+    [ $# -gt 0 ] || die "modify: give KEY=VALUE pairs, e.g. Partition=gpu-h100sxm,gpu-h100 TimeLimit=02:00:00"
+    local kv; for kv in "$@"; do [[ "$kv" == *=* ]] || die "modify: '$kv' is not KEY=VALUE"; done
+    echo "modify: scontrol update JobId=$id $*"
+    rssh "scontrol update JobId=$id $* && echo 'modify: done' && scontrol show job $id | grep -E -o '(JobState|Partition|TimeLimit|NumCPUs|MinMemoryNode|Deadline|StartTime|Reason)=[^ ]*' | sed 's/^/  /'" \
+        || { echo "modify: FAILED (only a pending job can be widened; TimeLimit, NumCPUs and memory can only decrease)"; exit 1; }
 }
 
 # ---------------------------------------------------------------- sync
@@ -625,6 +678,9 @@ case "$cmd" in
     why)      do_why "$@" ;;
     estimate) do_estimate "$@" ;;
     shop)     do_shop "$@" ;;
+    submit)   do_submit "$@" ;;
+    cancel)   do_cancel "$@" ;;
+    modify)   do_modify "$@" ;;
     push)     do_push ;;
     build)    do_build ;;
     pull)     do_pull ;;
