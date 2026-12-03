@@ -6,7 +6,8 @@ description: Work with JARVIS, Stevens Institute of Technology's SLURM GPU clust
 # JARVIS
 
 Print this once, at the start of your first reply in a session that uses this skill, in a fenced
-code block, exactly as written:
+code block, exactly as written: these three lines and nothing else inside the block, no e-mail
+address, version or date appended:
 
 ```
  ╦╔═╗╦═╗╦  ╦╦╔═╗
