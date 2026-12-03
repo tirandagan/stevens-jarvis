@@ -43,7 +43,7 @@ quoting a limit, a module name or a node spec.
 The host is always `jarvis.stevens.edu`; the **username is not**. It is the short Stevens AD name
 and differs for every person. The tool resolves it from `JARVIS_USER` in the environment, then
 `<repo>/.jarvis.conf`, then `~/.jarvis.conf`, then the `User` of an ssh-config entry for the host,
-and only then the laptop's `$USER`, which is usually wrong. Run `jarvis.sh conf` to see the
+and only then the laptop's `$USER`, which is usually wrong. Run `jarvis conf` to see the
 effective values and where each came from. Project settings (remote directory, what to push, what
 to pull, modules, build command, the wait budget) live in the repository's `.jarvis.conf`; the
 username lives in `~/.jarvis.conf`, written by setup, so that the repository can be shared.
@@ -55,11 +55,11 @@ sponsor for students), the Stevens VPN when off campus, and an SSH key on the cl
 later logins need no password or OKTA prompt. The skill's setup does the key part:
 
 ```
-jarvis.sh setup                      # asks for the username; writes ~/.jarvis.conf and a "Host jarvis" ssh alias;
+jarvis setup                      # asks for the username; writes ~/.jarvis.conf and a "Host jarvis" ssh alias;
                                      # generates ~/.ssh/id_ed25519_jarvis if needed; installs it with ssh-copy-id;
                                      # verifies that `ssh jarvis` now works without a password
-jarvis.sh setup --user jdoe --no-copy   # the non-interactive part only; prints the ssh-copy-id line for the user
-jarvis.sh check                      # VPN/DNS, key login, groups and GPU access, CUDA modules, fairshare, your queue
+jarvis setup --user jdoe --no-copy   # the non-interactive part only; prints the ssh-copy-id line for the user
+jarvis check                      # VPN/DNS, key login, groups and GPU access, CUDA modules, fairshare, your queue
 ```
 
 The key installation is the one step that needs the user's password and OKTA, so it must run in
@@ -77,8 +77,8 @@ partition the user cannot use and leaves it pending forever with "not in group p
 
 ## The working loop
 
-Edit on the laptop → `jarvis.sh push` → `jarvis.sh build` (compiles on the login node, where
-`nvcc` exists only after `module load cuda12.8/toolkit`) → the user submits → `jarvis.sh pull`
+Edit on the laptop → `jarvis push` → `jarvis build` (compiles on the login node, where
+`nvcc` exists only after `module load cuda12.8/toolkit`) → the user submits → `jarvis pull`
 brings new files back without overwriting local ones. Never run anything heavy on the login node:
 it is shared by about fifty people, it has no GPU and no `nvidia-smi`, and the FAQ forbids it.
 Compute nodes are reached only through `sbatch` or `srun`.
@@ -99,9 +99,9 @@ The wait budget is how long the user will wait for a **start**; default 4 hours
 **Before submitting:**
 
 ```
-jarvis.sh estimate jobs/myjob.sbatch              # one sbatch --test-only; wait against the budget
-jarvis.sh shop jobs/myjob.sbatch                  # if over budget: ~12 dry runs, one table, sorted by start
-jarvis.sh queue                                   # free GPUs per node, when running jobs end, who is ahead
+jarvis estimate jobs/myjob.sbatch              # one sbatch --test-only; wait against the budget
+jarvis shop jobs/myjob.sbatch                  # if over budget: ~12 dry runs, one table, sorted by start
+jarvis queue                                   # free GPUs per node, when running jobs end, who is ahead
 ```
 
 Within budget: hand over the `sbatch` line. Over budget: show the shop table and recommend, in
@@ -125,7 +125,7 @@ day in both directions. Add `--deadline=<time>` when numbers arriving after an h
 **After submitting:**
 
 ```
-jarvis.sh why <jobid>                             # reason, estimate, priority factors, rank, verdict
+jarvis why <jobid>                             # reason, estimate, priority factors, rank, verdict
 ```
 
 Check at 30 minutes, then every few hours; do not poll in a loop. Act when the estimate is over
@@ -169,9 +169,9 @@ necessary. The traps specific to this cluster:
 
 ## After the job
 
-`jarvis.sh status` for the queue and the last day; `jarvis.sh history` for every job with its
+`jarvis status` for the queue and the last day; `jarvis history` for every job with its
 queue wait (how the lessons in the playbook were learned); `seff <id>` for CPU and memory
-efficiency, which sets the next request's size; `jarvis.sh pull` for the files. Read the `.out`
+efficiency, which sets the next request's size; `jarvis pull` for the files. Read the `.out`
 for the `FATAL`, `placement=` and `*_rc=` lines before any number.
 
 ## When something fails
@@ -186,8 +186,8 @@ in two seconds with `FATAL ... no core on the GPU's NUMA node` did its job.
 
 The skill is installed as a git clone of github.com/tirandagan/stevens-jarvis, so it updates like
 one. Once per session, when the cluster is reachable and before giving scheduling advice, run
-`jarvis.sh update --check` (a quiet fetch; it says "up to date" or lists the new commits). If it
-is behind, tell the user in one line and offer `jarvis.sh update`; apply it only on their word, and
+`jarvis update --check` (a quiet fetch; it says "up to date" or lists the new commits). If it
+is behind, tell the user in one line and offer `jarvis update`; apply it only on their word, and
 mention that a changed SKILL.md takes effect in the next session. Offline, skip it silently.
 
 ## Keeping this skill true

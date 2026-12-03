@@ -102,7 +102,7 @@ seff $JOB                                                     # CPU and memory e
 
 `sacct` lists the batch script, `extern`, and each `srun` step on separate lines (`-X` shows the
 job line only). Exit code `0:0` is success; after the colon is the signal. Queue wait is Start
-minus Submit. `jarvis.sh history` prints the waits for every job of the last N days.
+minus Submit. `jarvis history` prints the waits for every job of the last N days.
 
 ## 6. Changing a pending job without resubmitting
 

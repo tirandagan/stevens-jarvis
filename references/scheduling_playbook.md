@@ -2,7 +2,7 @@
 
 JARVIS is free and fairshare-scheduled, so the price of a job is queue time. This file is the
 procedure for paying as little of it as possible without changing what the job measures, and for
-knowing when a change is the right call. `jarvis.sh estimate`, `shop`, `why`, `queue` and
+knowing when a change is the right call. `jarvis estimate`, `shop`, `why`, `queue` and
 `history` implement the mechanical parts.
 
 ## Contents
@@ -22,10 +22,10 @@ The budget is the longest the user is willing to wait for the job to **start**. 
 (`JARVIS_WAIT_BUDGET_H`); a paper deadline or a talk sets it tighter, an overnight sweep sets it
 looser. Apply it twice:
 
-- **Before submitting**: `jarvis.sh estimate <script>`. Over budget → `jarvis.sh shop <script>`
+- **Before submitting**: `jarvis estimate <script>`. Over budget → `jarvis shop <script>`
   and decide with the user. Submit the original anyway if it costs nothing to leave it queued (see
   §4): the estimate is an upper bound.
-- **After submitting**: `jarvis.sh why <jobid>` about 30 minutes in, then every few hours (or
+- **After submitting**: `jarvis why <jobid>` about 30 minutes in, then every few hours (or
   when a Monitor notices the estimate change). Over budget and not improving → shop again, and
   apply the cheapest acceptable change to the **pending job** with `scontrol update`, which keeps
   its place in line.
@@ -74,7 +74,7 @@ what you asked for, after the jobs ranked above you have been placed. Three cons
 3. With a **comma-separated partition list**, `--test-only` reports one estimate, the
    first-listed partition's (checked 2026-12-02: `gpu-h100sxm,gpu-h100` gave the SXM time while
    `gpu-h100` alone was 5 hours earlier). The real expected start of a list is the earliest of
-   its members; `jarvis.sh shop` tests each partition on its own.
+   its members; `jarvis shop` tests each partition on its own.
 
 `N/A` as a start time means the backfill pass has not reached the job yet (deep queue). Ask again
 in a few minutes; if still N/A after an hour, shop.
@@ -86,13 +86,13 @@ a node is draining; a partition list routes around it.
 
 ## 4. The procedure, before and after submitting
 
-**Before.** Check access (`jarvis.sh check` shows your groups; SLURM accepts a job to a partition
+**Before.** Check access (`jarvis check` shows your groups; SLURM accepts a job to a partition
 you cannot use and leaves it pending forever with "uid not in group permitted"). Then:
 
 ```
-jarvis.sh estimate jobs/myjob.sbatch         # one dry run, verdict against the budget
-jarvis.sh shop jobs/myjob.sbatch             # the alternatives table, if over budget
-jarvis.sh queue                              # free GPUs per node and when running jobs end
+jarvis estimate jobs/myjob.sbatch         # one dry run, verdict against the budget
+jarvis shop jobs/myjob.sbatch             # the alternatives table, if over budget
+jarvis queue                              # free GPUs per node and when running jobs end
 ```
 
 **Submit** (the user, or the assistant on the user's explicit word): the original request if it
@@ -101,7 +101,7 @@ with "whenever it starts", submit it anyway: a queued job costs nothing and accr
 estimate may be pessimistic by a day. If the result is worthless after a certain hour, add
 `--deadline=<time>` so SLURM drops it rather than start it too late.
 
-**After.** `jarvis.sh why <id>` at 30 minutes, then every few hours. Act when the estimate is
+**After.** `jarvis why <id>` at 30 minutes, then every few hours. Act when the estimate is
 over budget **and** has not improved since the last reading:
 
 1. `scontrol update JobId=<id> Partition=gpu-h100sxm,gpu-h100` (or a longer list): the cheapest
@@ -129,7 +129,7 @@ in a predictions file); otherwise the later, more convenient result tends to win
 | 7 | **No GPU for CPU phases** | drop `--gres`; use `compute-short` (priority 500, idle on 2026-12-02) or the same GPU partition without a GPU (same CPU model as the GPU runs) | started in 6 s (job 1216060) and at once in the 2026-12-02 dry run | shared node, other tenants' load (job 1216060 ran beside three NAMD tasks, load 25): say so in the results |
 | 8 | **Split the job** | a 5-minute validate/pilot now, the sweep later; or independent chunks each fitting a hole | small pieces backfill where the whole does not | more files to merge; results per chunk must carry the same provenance |
 | 9 | **Fallback beside the primary** | submit a smaller variant with a stand-down check (`PRIMARY_JOB`), no submit limits exist | C3b gave preliminary numbers 30 h before C3 | two result sets; decide in advance which counts; `scancel` the loser |
-| 10 | **Target or avoid a node** | `--nodelist=g013` for the node whose running jobs end soonest (`jarvis.sh queue` lists end times); `--exclude=g014` for a draining one | rarely beats letting SLURM choose across a partition list | a single named node can only be slower than "any of these" |
+| 10 | **Target or avoid a node** | `--nodelist=g013` for the node whose running jobs end soonest (`jarvis queue` lists end times); `--exclude=g014` for a draining one | rarely beats letting SLURM choose across a partition list | a single named node can only be slower than "any of these" |
 | 11 | **Queue early, gate at start** | submit before inputs are final; the script refuses to run until a readiness file names the built commit | C4 queued at 08:14 with its inputs finished mid-morning, started 12:36 | none; the job exits in seconds if the gate fails |
 | 12 | **Time of day** | submit in the evening with `--mail-type=END,FAIL` | starts observed at 04:05, 04:40, 05:17, 21:11, 21:42, 23:00 as well as midday; nights are not reliably empty but a job queued at 18:00 often runs by morning | none |
 | 13 | **Ask** | support ticket: access to another partition's group, paid priority access, `Cores=` in `gres.conf` | the H100 group was granted by ticket; the rest untried | days of latency; worth it for a semester |

@@ -56,8 +56,8 @@ You are installing a Claude Code skill. Do these steps in order and report each 
    (which GPU partitions they may use), the CUDA modules and their fairshare. Show them the output.
 8. **Offer a project `.jarvis.conf`** (see "Configure a project" below) if this is a project
    install: ask for the remote directory and what to push and pull, write the file, run
-   `jarvis.sh conf` to show the effective values.
-9. Tell the user the skill is ready, that `jarvis.sh update` keeps it current, and show them three
+   `jarvis conf` to show the effective values.
+9. Tell the user the skill is ready, that `jarvis update` keeps it current, and show them three
    of the example prompts below.
 
 ## Install by hand
@@ -76,7 +76,7 @@ git clone https://github.com/tirandagan/stevens-jarvis.git .claude/skills/jarvis
 git clone https://github.com/tirandagan/stevens-jarvis.git ~/.claude/skills/jarvis
 ```
 
-Update later with `jarvis.sh update` (see below). Requirements on the laptop: `ssh`, `ssh-keygen`,
+Update later with `jarvis update` (see below). Requirements on the laptop: `ssh`, `ssh-keygen`,
 `ssh-copy-id`, `rsync`, `bash` 4 or newer (macOS ships bash 3 as `/bin/bash`; the script uses
 `#!/usr/bin/env bash`, so `brew install bash` if `bash --version` says 3), and `python3` is not
 needed. On the cluster side you need a Stevens account with JARVIS access and, off campus, the
@@ -132,7 +132,7 @@ JARVIS_WAIT_BUDGET_H=4                 # hours you will wait for a job to start 
 ```
 
 Your username stays in `~/.jarvis.conf`. Environment variables override both files;
-`jarvis.sh conf` shows the effective values and where each came from.
+`jarvis conf` shows the effective values and where each came from.
 
 ## What Claude does with it
 
@@ -205,16 +205,16 @@ evals/evals.json                 test prompts for the skill-creator workflow
 ## The tool, in one screen
 
 ```
-jarvis.sh setup [--user U] [--no-copy]   username, ~/.jarvis.conf, ssh alias, key, ssh-copy-id, verify
-jarvis.sh check                           VPN/DNS, login, groups, CUDA modules, fairshare, your queue
-jarvis.sh queue [partitions]              free GPUs per node, when running jobs end, who is ahead
-jarvis.sh estimate SCRIPT [sbatch opts]   one dry run, wait against the budget
-jarvis.sh shop SCRIPT [--budget H]        the alternatives table (about a dozen dry runs)
-jarvis.sh why JOBID                       reason, estimate, priority factors, rank, verdict, next step
-jarvis.sh status | history [days] | node NAME
-jarvis.sh push | build | pull | all       rsync up, remote make, rsync down
-jarvis.sh ssh [command]                   a shell or one command on the login node
-jarvis.sh update [--check]                pull the latest version of the skill, or report whether one exists
+jarvis setup [--user U] [--no-copy]   username, ~/.jarvis.conf, ssh alias, key, ssh-copy-id, verify
+jarvis check                           VPN/DNS, login, groups, CUDA modules, fairshare, your queue
+jarvis queue [partitions]              free GPUs per node, when running jobs end, who is ahead
+jarvis estimate SCRIPT [sbatch opts]   one dry run, wait against the budget
+jarvis shop SCRIPT [--budget H]        the alternatives table (about a dozen dry runs)
+jarvis why JOBID                       reason, estimate, priority factors, rank, verdict, next step
+jarvis status | history [days] | node NAME
+jarvis push | build | pull | all       rsync up, remote make, rsync down
+jarvis ssh [command]                   a shell or one command on the login node
+jarvis update [--check]                pull the latest version of the skill, or report whether one exists
 ```
 
 Nothing in it submits, cancels or edits a job. Where that is the right move, it prints the command.

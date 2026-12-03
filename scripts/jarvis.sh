@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# jarvis.sh - operate JARVIS (Stevens Institute of Technology's SLURM cluster) from a laptop.
+# jarvis - operate JARVIS (Stevens Institute of Technology's SLURM cluster) from a laptop.
+#
+#   Installed as the `jarvis` command by `setup` (or `link`): run `jarvis <command>` from any directory.
+#   Before that, call the script by path: <skill>/scripts/jarvis.sh <command>.
 #
 #   setup [--user U] [--key PATH] [--no-copy]   collect the username, write ~/.jarvis.conf and an ssh
 #                                              alias, generate an ed25519 key, install it with
@@ -18,6 +21,8 @@
 #   ssh [COMMAND]         a shell, or one command, on the login node as the configured user
 #   conf                  the effective configuration and where each value came from
 #   update [--check]      pull the latest skill from github.com/tirandagan/stevens-jarvis (or just report)
+#   link [--dir DIR]      put `jarvis` on the PATH (a symlink to this script); setup does this too
+#   unlink                remove that symlink
 #   banner                the banner
 #
 # Never submits, cancels or modifies a job. Where one of those is the right move it prints the
@@ -39,8 +44,13 @@
 
 set -euo pipefail
 
-VERSION=1.0.0
-HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+VERSION=1.1.0
+# the real location of this script, even when run through the `jarvis` symlink on the PATH
+SELF=${BASH_SOURCE[0]}
+while [ -L "$SELF" ]; do _t=$(readlink "$SELF"); case "$_t" in /*) SELF=$_t ;; *) SELF=$(dirname "$SELF")/$_t ;; esac; done
+HERE=$(cd "$(dirname "$SELF")" && pwd)
+# how to tell the user to call us back: `jarvis` once linked, the script path before that
+ME=$(basename "$0"); [ "$ME" = jarvis ] || ME=$0
 REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 GPU_PARTITIONS="gpu-h100sxm gpu-h100 gpu-h200 gpu-l40s"
 declare -A SRC=()
@@ -54,8 +64,8 @@ banner() {
 B
 }
 
-die() { echo "jarvis.sh: $*" >&2; exit 1; }
-usage() { sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+die() { echo "jarvis: $*" >&2; exit 1; }
+usage() { sed -n '2,43p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # ---------------------------------------------------------------- configuration
 load_conf() {
@@ -159,7 +169,7 @@ do_setup() {
     if [ -z "$user" ]; then
         if [ -n "${SRC[JARVIS_USER]:-}" ] && [[ ${SRC[JARVIS_USER]} != local* ]]; then user=$JARVIS_USER
         elif [ -t 0 ]; then read -r -p "Your JARVIS username (the short Stevens AD name, e.g. jdoe for jdoe@stevens.edu): " user
-        else die "setup needs a username: run it in a terminal (e.g.  ! $0 setup  inside Claude Code) or pass --user NAME"; fi
+        else die "setup needs a username: run it in a terminal (e.g.  ! $ME setup  inside Claude Code) or pass --user NAME"; fi
     fi
     [[ $user =~ ^[A-Za-z0-9._-]+$ ]] || die "'$user' does not look like a Stevens username"
     echo "setup: user=$user host=$JARVIS_HOST key=$key"
@@ -171,6 +181,9 @@ do_setup() {
       printf 'JARVIS_USER=%s\nJARVIS_HOST=%s\nJARVIS_KEY=%s\n' "$user" "$JARVIS_HOST" "$key"; } > "$tmp"
     mv "$tmp" "$conf"; chmod 600 "$conf"
     echo "setup: wrote $conf"
+
+    # 1b. the `jarvis` command on the PATH
+    do_link || echo "setup: could not install the jarvis command; the script still works by path ($SELF)"
 
     # 2. reachability and whether a key already works (before touching ~/.ssh/config)
     JARVIS_USER=$user; TARGET="$user@$JARVIS_HOST"
@@ -186,7 +199,7 @@ do_setup() {
     case "$probe" in
         *"Could not resolve hostname"*|*"timed out"*)
             echo "setup: $JARVIS_HOST is not reachable: $probe"
-            echo "       Off campus, connect the Stevens VPN first, then run  $0 setup  again."; exit 1 ;;
+            echo "       Off campus, connect the Stevens VPN first, then run  $ME setup  again."; exit 1 ;;
     esac
 
     # 4. key
@@ -207,7 +220,7 @@ do_setup() {
         echo
         echo "       ssh-copy-id -i $key.pub -o PreferredAuthentications=password,keyboard-interactive $TARGET"
         echo
-        echo "       then verify with:  $0 check"
+        echo "       then verify with:  $ME check"
         return 0
     fi
     echo "setup: installing the key with ssh-copy-id. Enter your Stevens password, then approve the OKTA prompt."
@@ -528,6 +541,50 @@ do_ssh() {
     if [ $# -eq 0 ]; then exec ssh $KEY_OPT -o LogLevel=ERROR "$TARGET"; else rssh "$@"; fi
 }
 
+# ---------------------------------------------------------------- the `jarvis` command
+shell_rc() {   # the file a new interactive shell of the user's $SHELL reads
+    case "${SHELL:-}" in
+        */zsh)  echo "$HOME/.zshrc" ;;
+        */bash) if [ "$(uname)" = Darwin ] || [ -f "$HOME/.bash_profile" ]; then echo "$HOME/.bash_profile"; else echo "$HOME/.bashrc"; fi ;;
+        *)      echo "" ;;
+    esac
+}
+do_link() {   # a symlink named jarvis in a directory on the PATH -> this script
+    local target="$HERE/jarvis.sh" dir="" d link rc
+    while [ $# -gt 0 ]; do case "$1" in --dir) dir=$2; shift 2 ;; --dir=*) dir=${1#*=}; shift ;; *) die "link: unknown option $1" ;; esac; done
+    if [ -z "$dir" ]; then
+        # a writable directory already on the PATH, the user's own first
+        for d in "$HOME/.local/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin; do
+            case ":$PATH:" in *":$d:"*) if [ -d "$d" ] && [ -w "$d" ]; then dir=$d; break; fi ;; esac
+        done
+    fi
+    if [ -z "$dir" ]; then
+        dir=$HOME/.local/bin; mkdir -p "$dir"
+        rc=$(shell_rc)
+        if [ -n "$rc" ]; then
+            if ! grep -qs '\.local/bin' "$rc"; then
+                printf '\n# jarvis (Stevens JARVIS skill): the command lives in ~/.local/bin\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$rc"
+                echo "link: added ~/.local/bin to the PATH in $rc"
+            fi
+            echo "link: ~/.local/bin is not on this shell's PATH yet: open a new terminal, or run   source $rc"
+        else
+            echo "link: add $dir to your PATH (shell ${SHELL:-unknown}): e.g.  export PATH=\"$dir:\$PATH\""
+        fi
+    fi
+    link=$dir/jarvis
+    if [ -e "$link" ] && [ ! -L "$link" ]; then die "link: $link exists and is not a symlink; remove it or pass --dir DIR"; fi
+    mkdir -p "$dir"
+    ln -sfn "$target" "$link" || die "link: cannot write $link"
+    echo "link: $link -> $target"
+    if [ "$(command -v jarvis 2>/dev/null)" = "$link" ]; then echo "link: 'jarvis <command>' works from any directory"
+    elif command -v jarvis >/dev/null 2>&1; then echo "link: note: another 'jarvis' ($(command -v jarvis)) comes first on the PATH"; fi
+}
+do_unlink() {
+    local l; l=$(command -v jarvis 2>/dev/null || true)
+    [ -n "$l" ] || l=$HOME/.local/bin/jarvis
+    if [ -L "$l" ]; then rm -f "$l"; echo "unlink: removed $l"; else echo "unlink: no jarvis symlink found (looked at ${l})"; fi
+}
+
 # ---------------------------------------------------------------- update
 SKILL_DIR=$(cd "$HERE/.." && pwd)
 do_update() {
@@ -575,6 +632,8 @@ case "$cmd" in
     ssh)      do_ssh "$@" ;;
     banner)   banner ;;
     update)   do_update "$@" ;;
-    version)  echo "jarvis.sh $VERSION ($(git -C "$SKILL_DIR" rev-parse --short HEAD 2>/dev/null || echo 'not a git clone'))" ;;
+    link)     do_link "$@" ;;
+    unlink)   do_unlink ;;
+    version)  echo "jarvis $VERSION ($(git -C "$SKILL_DIR" rev-parse --short HEAD 2>/dev/null || echo 'not a git clone'))" ;;
     *)        usage ;;
 esac

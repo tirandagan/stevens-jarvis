@@ -40,7 +40,7 @@ nodes, no GPUs), is the fallback for CPU work when JARVIS is busy. Access is a s
 | Login host | `jarvis.stevens.edu`, round-robin DNS over several login nodes (`l001` = 155.246.125.23, `l002` = 155.246.125.20 observed). 96 cores, 251 GB, often 40 to 50 users logged in |
 | Username | the short Stevens AD name (for `user123@stevens.edu`, log in as `user123`). Every user is different: this skill reads it from `JARVIS_USER` or `~/.jarvis.conf`, never hard-codes it |
 | Password login | Stevens password, then an OKTA multi-factor prompt, on every connection |
-| Key login | an SSH public key in `~/.ssh/authorized_keys` on the cluster skips both the password and OKTA. `BatchMode=yes` then works, which is what lets an assistant run read-only probes and compiles. `jarvis.sh setup` installs one |
+| Key login | an SSH public key in `~/.ssh/authorized_keys` on the cluster skips both the password and OKTA. `BatchMode=yes` then works, which is what lets an assistant run read-only probes and compiles. `jarvis setup` installs one |
 | VPN | required off campus. The failure signature is DNS: `ssh: Could not resolve hostname jarvis.stevens.edu` |
 | Access request | HPC Access Request Form, https://support.stevens.edu/support/catalog/items/156 ; students name a faculty sponsor |
 | GPU access | the H100 and H200 partitions are "Limited": `AllowGroups=xiss,jarvis-admins,jarvis-users-h100` on all three (verified 2026-12-02), granted by IT on request (support ticket). `id -Gn` shows your groups. `gpu-l40s` is open to all. **SLURM accepts a job to a partition you cannot use and leaves it pending forever** with the reason `uid N not in group permitted to use this partition`; check before submitting |

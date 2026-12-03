@@ -7,8 +7,8 @@ Ordered from the laptop outward: connection, login node, build, submission, insi
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ssh: Could not resolve hostname jarvis.stevens.edu: nodename nor servname provided, or not known` | off campus with the VPN down (the name only resolves on the campus network or over VPN), or the laptop is offline | connect the Stevens VPN, retry. `jarvis.sh check` tests DNS first and says this |
-| `Permission denied (publickey,...)` with `BatchMode=yes` | no key installed for this username, or the wrong username | `jarvis.sh setup` (asks for the username, generates a key, runs `ssh-copy-id`; the one interactive step) |
+| `ssh: Could not resolve hostname jarvis.stevens.edu: nodename nor servname provided, or not known` | off campus with the VPN down (the name only resolves on the campus network or over VPN), or the laptop is offline | connect the Stevens VPN, retry. `jarvis check` tests DNS first and says this |
+| `Permission denied (publickey,...)` with `BatchMode=yes` | no key installed for this username, or the wrong username | `jarvis setup` (asks for the username, generates a key, runs `ssh-copy-id`; the one interactive step) |
 | The connection hangs then asks for a password | key not installed; password login still works with OKTA | same |
 | `WARNING: connection is not using a post-quantum key exchange` | new OpenSSH client, old server | harmless; exclude it when counting compiler warnings |
 | `ControlPath too long` or `unix_listener: path ... too long for Unix domain socket` | macOS caps the socket path at 104 bytes | use `ControlPath ~/.ssh/cm-%C` (a hash) in `~/.ssh/config`, as `setup` writes |
@@ -43,7 +43,7 @@ Ordered from the laptop outward: connection, login node, build, submission, insi
 | `... Requested node configuration is not available` | no node in the partition has that many cores, GPUs or that much memory (e.g. `--gres=gpu:4` on `gpu-h100`, which has 2 per node) | match the node table in `cluster_facts.md` |
 | `... Requested time limit is invalid` | `--time` above the cap (24 h / 72 h) | lower it |
 | `--gres` missing on a GPU partition | no GPU is allocated; `nvidia-smi` in the job shows nothing | `#SBATCH --gres=gpu:1` is mandatory |
-| Job pending for days, reason `Priority` | whole-node requests with long limits on a busy partition (one 64-core, 30-minute job waited 66 hours) | `jarvis.sh shop`: widen partitions, shorten the limit, shrink cores or memory, or queue a smaller fallback. See `scheduling_playbook.md` |
+| Job pending for days, reason `Priority` | whole-node requests with long limits on a busy partition (one 64-core, 30-minute job waited 66 hours) | `jarvis shop`: widen partitions, shorten the limit, shrink cores or memory, or queue a smaller fallback. See `scheduling_playbook.md` |
 | Estimated start keeps slipping | jobs ahead of you are being extended or new higher-priority jobs arrive | same; widen with `scontrol update JobId=<id> Partition=gpu-h100sxm,gpu-h100` |
 | `squeue --start` shows `N/A` | SLURM has not scheduled the job in its backfill pass yet (too far down the queue) | wait one backfill cycle (minutes) and ask again; if still N/A after an hour, the queue is deep: shop |
 
