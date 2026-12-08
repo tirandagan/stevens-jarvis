@@ -48,7 +48,7 @@
 
 set -euo pipefail
 
-VERSION=1.2.0
+VERSION=1.2.1
 # the real location of this script, even when run through the `jarvis` symlink on the PATH
 SELF=${BASH_SOURCE[0]}
 while [ -L "$SELF" ]; do _t=$(readlink "$SELF"); case "$_t" in /*) SELF=$_t ;; *) SELF=$(dirname "$SELF")/$_t ;; esac; done
@@ -109,6 +109,10 @@ SSH_OPTS="-o ConnectTimeout=20 -o BatchMode=yes -o StrictHostKeyChecking=accept-
 rssh() { ssh $SSH_OPTS "$TARGET" "$@" 2> >(grep -v -E '^\*\*' >&2); }
 # feed a bash script on stdin, with arguments
 rbash() { rssh bash -s -- "$@"; }
+# ssh joins its arguments into one command line, so an empty argument vanishes and every later one
+# shifts left. Fields that may be empty travel base64-encoded behind a one-byte marker: b64 "" is
+# never the empty string; the cluster side decodes and strips the marker (v=${v#x}).
+b64() { printf 'x%s' "$1" | base64 | tr -d '\n'; }
 
 fmt_dur() {   # seconds -> "3d 04h", "4h 36m", "12m", "now"
     local s=$1
@@ -522,9 +526,10 @@ do_submit() {
         for f in "$o" "$e"; do [ -n "$f" ] && case "$f" in */*) outdir="$outdir $(dirname "$f")" ;; esac; done
     fi
     echo "submit: sbatch $opts $rs"
-    # ssh joins its arguments into one command line, so multi-word fields travel base64-encoded
-    out=$(rbash "$rs" "$(printf '%s' "$opts" | base64 | tr -d '\n')" "$(printf '%s' "$outdir" | base64 | tr -d '\n')" <<'EOF'
-script=${1/#\~/$HOME}; opts=$(printf '%s' "$2" | base64 -d); dirs=$(printf '%s' "$3" | base64 -d)
+    # multi-word or EMPTY fields travel base64-encoded behind a marker (b64): with no options,
+    # a plain empty argument used to vanish in ssh's join and sbatch received the log folder as the script
+    out=$(rbash "$rs" "$(b64 "$opts")" "$(b64 "$outdir")" <<'EOF'
+script=${1/#\~/$HOME}; opts=$(printf '%s' "$2" | base64 -d); opts=${opts#x}; dirs=$(printf '%s' "$3" | base64 -d); dirs=${dirs#x}
 [ -f "$script" ] || { echo "ERR script not found on the cluster: $script (push it first)"; exit 1; }
 cd "$(dirname "$script")"
 for d in $dirs; do mkdir -p "$d"; done
