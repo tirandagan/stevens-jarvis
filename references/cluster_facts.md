@@ -37,7 +37,7 @@ nodes, no GPUs), is the fallback for CPU work when JARVIS is busy. Access is a s
 
 | Item | Value |
 |---|---|
-| Login host | `jarvis.stevens.edu`, round-robin DNS over several login nodes (`l001` = 155.246.125.23, `l002` = 155.246.125.20 observed). 96 cores, 251 GB, often 40 to 50 users logged in |
+| Login host | `jarvis.stevens.edu`, round-robin DNS over several login nodes (`l001` = 155.246.125.23, `l002` = 155.246.125.20 observed). `l001` is 2 × 16 Xeon Silver 4314 (32 cores, 2026-12-07; an earlier reading said 96), 251 GB, often 40 to 50 users logged in |
 | Username | the short Stevens AD name (for `user123@stevens.edu`, log in as `user123`). Every user is different: this skill reads it from `JARVIS_USER` or `~/.jarvis.conf`, never hard-codes it |
 | Password login | Stevens password, then an OKTA multi-factor prompt, on every connection |
 | Key login | an SSH public key in `~/.ssh/authorized_keys` on the cluster skips both the password and OKTA. `BatchMode=yes` then works, which is what lets an assistant run read-only probes and compiles. `jarvis setup` installs one |
@@ -61,11 +61,11 @@ are noted.
 | `gpu-h100` | g[001-004] (4) | `gpu:h100:2` (H100 NVL 94 GB) | 24 h | 100 | group `jarvis-users-h100` | 64 cores, 251 GB; same Xeon 8462Y+ CPUs as SXM nodes |
 | `gpu-h200` | g[211-213] (3) | `gpu:h200:4` | 24 h | 100 | group `jarvis-users-h100` (**same group as the H100 partitions**, verified 2026-12-02) | 96 cores (Xeon 6747P 2.7 GHz), 1.5 TB; a different CPU model, so CPU-side timings do not transfer |
 | `gpu-l40s` | g[101-102], g[201-203] (5) | `gpu:l40s:4` | 24 h | 100 | **all users** | Ada-class GPUs, GDDR6: far lower memory bandwidth than H100 |
-| `compute-short` | c[010-038] | none | 24 h | **500** (highest open queue) | all | CPU work that fits in a day starts fastest here |
-| `compute` (default) | c[010-038] | none | 72 h | 400 | all | Xeon Platinum 8358, 64 cores, 256 GB |
-| `compute-long` | c[010-038] | none | 168 h | 100 | all | |
+| `compute-short` | c[010-040] (c039, c040 added; seen 2026-12-07) | none | 24 h | **500** (highest open queue) | all | CPU work that fits in a day starts fastest here |
+| `compute` (default) | c[010-040] | none | 72 h | 400 | all | Xeon Platinum 8358, 64 cores, 256 GB |
+| `compute-long` | c[010-040] | none | 168 h | 100 | all | |
 | `compute-hf` | c[101-103] | none | 72 h | 100 | all | Xeon Gold 6444Y at 4.0 GHz, 32 cores, 512 GB |
-| `compute-v2` | b[005-010] | none | 72 h | 100 | all | Xeon Gold 6444Y 3.6 GHz, 64 cores, 512 GB |
+| `compute-v2` | b[005-010] | none | 72 h | 100 | all | Xeon Gold 6444Y 3.6 GHz, **32 cores with SMT (64 threads)**, 512 GB (2026-12-07) |
 | `bigmem` | b[001-004] | none | **14 days** (page says 72 h) | 100 | all | 1 TB RAM |
 | `preemptable` | b[001-010], c[007-009,101-103] | none | 24 h | 50 | all | **not on the IT page.** MaxNodes=1, `PreemptMode=REQUEUE`: your job can be requeued when higher-priority work arrives. For restartable CPU work only |
 | `davidson-dev`, `davidson-prod` | c[001-009] | none | unlimited | 600 | Davidson group | not yours |
@@ -85,7 +85,8 @@ blocks the whole node even if it uses one of four GPUs.
 | g001–g004 (`gpu-h100`) | 4 | 64, no SMT | 2 × 32 Xeon Platinum 8462Y+ | 4 nodes of 16 cores | 251 GB | 2 × H100 NVL 94 GB (PCIe form factor) | **unverified** |
 | g211–g213 (`gpu-h200`) | 3 | 96 | 2 × 48 Xeon 6747P 2.7 GHz | **unverified** | 1.5 TB | 4 × H200 | NVMe 1.6 TB |
 | g101–g102, g201–g203 (`gpu-l40s`) | 5 | 64 | mixed 8358 / 8462Y+ | **unverified** | 256 GB | 4 × L40S | |
-| c010–c038 (`compute*`) | 29 | 64 | 2 × 32 Xeon Platinum 8358 2.6 GHz | | 256 GB | none | |
+| c010–c040 (`compute*`) | 31 (c039, c040 seen in `sinfo` 2026-12-07) | 64, **no SMT** (`ThreadsPerCore=1`, verified 2026-12-07) | 2 × 32 Xeon Platinum 8358 2.6 GHz | | 251 GB (`RealMemory` 257,252 MB) | none | `TmpDisk=0`; no local disk declared |
+| b005–b010 (`compute-v2`) | 6 | **32 physical, 64 threads** (2 × 16, `ThreadsPerCore=2`, verified 2026-12-07) | Xeon Gold 6444Y 3.6 GHz | | 512 GB | none | a "64-CPU" request here gets hyper-threads, not cores |
 
 H100 facts from inside jobs (driver 580.82.07, CUDA 13.0 capable; toolkit 12.8 runs against it):
 
@@ -123,6 +124,7 @@ GPU's NUMA node. See `job_script_patterns.md` for the in-job binding block that 
 | `MinJobAge` 300 s | `scontrol show job` answers for 5 minutes after the job ends; then `sacct` | |
 | `JobRequeue` 1 | a job on a failed node is requeued by default | add `#SBATCH --no-requeue` if a rerun would duplicate results files |
 | Fairshare | `PriorityDecayHalfLife` 14 days | the factor fell from 0.985 to 0.283 after two six-second GPU jobs: the first usage costs most; it decays over two weeks |
+| Per-node caps on the compute QoS (`sacctmgr show qos`, 2026-12-07) | `queue_compute`, `queue_compute_short`, `queue_compute_long`: `cpu=64,mem=250G` per node; `queue_compute_v2` `cpu=64,mem=500G`; `queue_compute_hf` `cpu=32,mem=500G` | **`--mem=0` (all memory) is refused** with `QOSMaxMemoryPerNode`; ask for `--mem=250G` on a whole compute node |
 | Per-user limits | none (`MaxJobs`, `MaxSubmit`, `MaxWall`, `GrpTRES` all unset; account `user`, QoS `normal`, share 1). The caps live on the partition QoS: `queue_gpu_h100` 1 day, `queue_gpu_h100sxm` 3 days, `queue_compute_short` 1 day at priority 500 | you may queue a fallback beside the primary job. A `--time` above the cap fails with `QOSMaxWallDurationPerJobLimit` |
 | `sbatch --test-only` | prints a predicted start, submits nothing | an **upper bound**: it assumes every running job uses its full limit. Observed: predicted 9 h 46 m, actual 59 min; predicted 2 days, actual immediate (backfill); predicted "tomorrow 12:35", actual 04:40 |
 | Steps | since SLURM 22.05 a step (`srun` inside the script) does **not** inherit `--cpus-per-task` | run a multi-threaded binary directly, or pass `srun -c $SLURM_CPUS_PER_TASK` |
